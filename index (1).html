@@ -1,0 +1,66 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Я тебя люблю ❤️</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas><script>
+// Здесь можно поменять слово на цветке (например, на её имя)
+const WORD = "ятебялюблю•";
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const c = document.getElementById("c"), g = c.getContext("2d");
+let W, H, S;
+function resize(){ const d = Math.min(devicePixelRatio||1, 2);
+  W = innerWidth; H = innerHeight; c.width = W*d; c.height = H*d;
+  c.style.width = W+"px"; c.style.height = H+"px";
+  g.setTransform(d,0,0,d,0,0); S = Math.min(W, H*0.7)*0.44; }
+addEventListener("resize", resize); resize();
+
+const LAYERS = [[5,1.15],[5,0.9],[4,0.68],[3,0.46],[3,0.28]]; // лепестков, длина
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x*x*(3-2*x); };
+
+function frame(ms){
+  const t = (ms/1000) % 14;
+  const bloom = ease(t/5), out = ease((t-11)/3);
+  const yaw = ms/1000*0.45, cell = Math.max(5, S/32), pts = new Map();
+  LAYERS.forEach(([k,len], layer) => {
+    for (let i=0;i<k;i++){
+      const phi = 2*Math.PI*i/k + layer*0.7;
+      for (let a=1;a<=30;a++) for (let b=-14;b<=14;b++){
+        const u = a/30, v = b/14;
+        const tilt = 1.45 + (0.12 + layer*0.29 - 1.45)*bloom;
+        const ang = tilt + 0.55*u*u*(1-bloom*0.6);
+        const r = len*u*Math.cos(ang);
+        const y = len*u*Math.sin(ang) + 0.12*v*v*u;
+        const side = v*len*0.6*Math.pow(Math.sin(Math.PI*u*0.82),0.7);
+        const x = r*Math.cos(phi+yaw) - side*Math.sin(phi+yaw);
+        const z = r*Math.sin(phi+yaw) + side*Math.cos(phi+yaw);
+        const sy = y*0.5 - z*0.866, depth = y*0.866 + z*0.5;
+        const px = Math.round(x*S/cell), py = Math.round((-sy)*S/cell);
+        const key = px+","+py, old = pts.get(key);
+        if (!old || depth > old.d) pts.set(key, {px,py,d:depth,u,v});
+      }
+    }
+  });
+  g.fillStyle = "#000"; g.fillRect(0,0,W,H);
+  g.font = "bold " + (cell*1.25) + "px monospace";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const p of pts.values()){
+    const n = p.px + p.py*3, L = WORD.length;
+    const edge = p.u > 0.87 || Math.abs(p.v) > 0.8;
+    const light = edge ? Math.min(88, 66 + p.d*14) : 12 + p.u*p.u*34;
+    const rnd = Math.sin(p.px*12.9 + p.py*78.2)*43758.5 % 1;
+    const x = W/2 + p.px*cell + rnd*out*W*0.6;
+    const y = H/2 + S*0.15 + p.py*cell + (Math.cos(rnd*20)*out - out*out)*H*0.25;
+    g.globalAlpha = 1 - out;
+    g.fillStyle = "hsl(335,90%," + light + "%)";
+    g.fillText(WORD[((n%L)+L)%L], x, y);
+  }
+  g.globalAlpha = ease((t-4)/2)*(1-out);
+  g.fillStyle = "#ff9cc4"; g.font = "italic 26px serif";
+  g.fillText("Я тебя люблю ❤️", W/2, H*0.86);
+  g.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
